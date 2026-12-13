@@ -96,7 +96,17 @@ def stream(cu_obj, mat, r0=0.03, drops_from=0.84, seed=3):
     prof = g.node("GeometryNodeCurvePrimitiveCircle"); prof.inputs["Resolution"].default_value = 14; prof.inputs["Radius"].default_value = 1.0
     ell = g.node("GeometryNodeTransform"); ell.inputs["Scale"].default_value = (1.0, 0.62, 1.0); g.link(prof.outputs["Curve"], ell.inputs["Geometry"])
     c2m = g.node("GeometryNodeCurveToMesh"); c2m.inputs["Fill Caps"].default_value = True
-    g.link(sep.outputs["Inverted"], c2m.inputs["Curve"]); g.link(ell.outputs[0], c2m.inputs["Profile Curve"]); g.link(radius, c2m.inputs["Scale"])
+    body = sep.outputs["Inverted"]
+    if "Scale" in c2m.inputs:
+        g.link(radius, c2m.inputs["Scale"])
+    else:
+        # Blender 4.3 reads the curve radius when sweeping the profile.
+        sized = g.node("GeometryNodeSetCurveRadius")
+        g.link(body, sized.inputs["Curve"])
+        g.link(radius, sized.inputs["Radius"])
+        body = sized.outputs["Curve"]
+    g.link(body, c2m.inputs["Curve"])
+    g.link(ell.outputs[0], c2m.inputs["Profile Curve"])
     c2p = g.node("GeometryNodeCurveToPoints"); c2p.mode = "COUNT"; c2p.inputs["Count"].default_value = 9; g.link(sep.outputs["Selection"], c2p.inputs["Curve"])
     rnd = g.node("FunctionNodeRandomValue"); rnd.data_type = "FLOAT"; rnd.inputs["Seed"].default_value = seed
     for nm, v in (("Min", 0.45), ("Max", 1.05)):                           # the float Min/Max (Blender 5: look up by name and type)
