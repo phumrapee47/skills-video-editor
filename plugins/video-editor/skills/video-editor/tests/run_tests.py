@@ -858,6 +858,27 @@ def blender_can_blueprint(tmp):
 
 
 # ---------------------------------------------------------------------------------------------------------------
+@test
+def location_director(tmp):
+    import ad_director as director
+    path = ROOT / "examples/location.json"
+    brief = json.loads(path.read_text(encoding="utf8"))
+    command = PY + [str(SC / "ad_pipeline.py"), "direct", str(tmp), "--brief-file", str(path)]
+    subprocess.run(command, check=True)
+    plan = json.loads((tmp / "direction.json").read_text(encoding="utf8"))
+    assert plan["scene"]["location"] == "bathroom"
+    assert plan["shots"][-1]["end_exclusive"] == 480
+    assert not director.review(plan, [0, 160, 281, 360])
+    assert director.review(plan, [0, 163, 280, 360]) == [dict(shot=1, move_audio_frames=-3)]
+    for change in [dict(product="unknown"), dict(features=[]), dict(length_s=2),
+                   dict(features=[dict(brief["features"][0], claim="unsupported")])]:
+        try:
+            director.direct(dict(brief, **change))
+        except ValueError:
+            continue
+        raise AssertionError(change)
+
+
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"): sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(); ap.add_argument("-k"); ap.add_argument("--keep", action="store_true"); a = ap.parse_args()

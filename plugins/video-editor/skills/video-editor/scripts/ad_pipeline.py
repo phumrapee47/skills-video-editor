@@ -1,6 +1,7 @@
 """3D product ad from one shot list, with approval gates: concept -> storyboard -> animatic -> preview -> final.
 
 Usage:
+  python -I ad_pipeline.py direct <dir> --brief-file brief.json [--cues measured.json] (location storyboard)
   python -I ad_pipeline.py init <dir> --brief-file brief.json          (everything from the brief, see below)
   python -I ad_pipeline.py init <dir> --product "yuzu sparkling can" (--label label.png | --photo front.jpg [--back b.jpg]
          | --product-json product.json | --shape bottle|pouch|box|bar) [--label-front 0.25] [--alt a.png b.png]
@@ -815,7 +816,7 @@ def stage(d, st):
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"): sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["init", "run", "status", "variants", "deliver"]); ap.add_argument("dir")
+    ap.add_argument("cmd", choices=["direct", "init", "run", "status", "variants", "deliver"]); ap.add_argument("dir")
     ap.add_argument("--aspects", nargs="*", default=["9:16", "4:5", "1:1", "16:9"], choices=list(ASPECTS), help="deliver: which aspects")
     ap.add_argument("--cutdowns", nargs="*", type=float, default=[6, 15], help="deliver: cutdown lengths in seconds (9:16; --cutdowns-all for every aspect)")
     ap.add_argument("--cutdowns-all", action="store_true"); ap.add_argument("--no-textless", dest="textless", action="store_false")
@@ -832,7 +833,14 @@ if __name__ == "__main__":
     ap.add_argument("--brief-file"); ap.add_argument("--length", type=float, help="target seconds (shots scaled in whole beats)")
     ap.add_argument("--approve", action="store_true", help="the user approved the last gate")
     ap_defaults = {x.dest: x.default for x in ap._actions}
+    ap.add_argument("--cues", help="direct: measured audio onset frames, JSON array")
     a = ap.parse_args(); d = pathlib.Path(a.dir)
+    if a.cmd == "direct":
+        import ad_director
+        try:
+            sys.exit(ad_director.run(d, a.brief_file, a.cues))
+        except (ValueError, OSError) as exc:
+            ap.error(str(exc))
     if a.cmd == "init":
         init(a); sys.exit(0)
     st = load(d)
