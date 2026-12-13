@@ -1,0 +1,9 @@
+{
+  "source": "https://erbaturglass.com/asset/files/urunler/parfum-siseleri/50-ml/t-bottle/t_bottle-model.pdf",
+  "frame": 1,
+  "checks": [
+    {"objects": ["Bottle"], "mm": {"x": 37.5, "y": 37.5}, "tolerance_mm": 0.1},
+    {"objects": ["Bottle", "Finish"], "mm": {"z": 80}, "tolerance_mm": 0.1},
+    {"objects": ["Finish"], "mm": {"x": 15}, "tolerance_mm": 0.3}
+  ]
+}
