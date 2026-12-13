@@ -859,6 +859,52 @@ def blender_can_blueprint(tmp):
 
 # ---------------------------------------------------------------------------------------------------------------
 @test
+def blender_product_optics(tmp):
+    """A hollow glass shell keeps the measured exterior and rejects wrong dimensions."""
+    exe = blender_exe()
+    if not exe:
+        print("  (skipped: no Blender)")
+        return
+    cmd = [exe, "-b", "--factory-startup", "--python-exit-code", "1"]
+    setup = """
+import bpy
+s = bpy.context.scene
+s.unit_settings.system = 'METRIC'
+s.unit_settings.scale_length = .001
+bpy.ops.object.select_all(action='SELECT')
+bpy.ops.object.delete()
+for name, size in [('Bottle',40), ('Juice',30)]:
+    bpy.ops.mesh.primitive_cube_add(size=size)
+    obj = bpy.context.object
+    obj.name = name
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    obj.data.materials.append(mat)
+"""
+    output = tmp / "studio.blend"
+    build = cmd + ["--python-expr", setup, "-P", str(SC/"ad_optics.py"), "--", "Bottle", "Juice", str(output)]
+    subprocess.run(build, check=True, timeout=90, stdout=subprocess.PIPE)
+    verify = """
+import bpy, bmesh
+obj = bpy.data.objects['Bottle']
+bm = bmesh.new()
+bm.from_mesh(obj.data)
+assert abs(bm.calc_volume() - (40**3 - 30.08**2*32.79)) < 1
+assert all(e.is_manifold for e in bm.edges)
+assert any(n.type == 'VOLUME_ABSORPTION' for n in bpy.data.objects['Juice'].active_material.node_tree.nodes)
+"""
+    spec, report = tmp/"spec.json", tmp/"report.json"
+    for width in [40,45]:
+        spec.write_text(json.dumps(dict(source="fixture", checks=[dict(objects=["Bottle"],
+                            mm=dict(x=width,y=40,z=40), tolerance_mm=.01)])), encoding="utf8")
+        args = cmd + [str(output), "--python-expr", verify, "-P", str(SC/"ad_accuracy.py"), "--", str(spec), str(report)]
+        result = subprocess.run(args, capture_output=True, text=True, timeout=90)
+        assert result.returncode == int(width != 40), result.stdout + result.stderr
+        assert json.loads(report.read_text(encoding="utf8"))["passed"] == (width == 40)
+        report.unlink()
+
+
+@test
 def location_director(tmp):
     import ad_director as director
     path = ROOT / "examples/location.json"
